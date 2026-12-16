@@ -21,6 +21,7 @@ export interface ZenConfigData {
     enableLifeCycle: boolean;
     fishDensity: number;
     activeSpecies: FishSpeciesType[];
+    dummyLegendary?: boolean;
   };
   telemetry: {
     temperature: string;

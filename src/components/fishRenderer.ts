@@ -19,6 +19,9 @@ export function createSingleFish(
   isCommunal?: boolean
 ): FishParticle {
   const fish = buildRawFish(species, id, width, height, usedNames);
+  if (fish.z === undefined) {
+    fish.z = species === 'cherryShrimp' ? 0.88 : 0.48 + Math.random() * 0.52;
+  }
   if (customName) {
     fish.name = customName;
   }
@@ -754,56 +757,152 @@ export function adjustFishPositionsForResize(
   }
 }
 
+function linearGrad(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  stops: Array<[number, string]>,
+  fallback: string
+): CanvasGradient | string {
+  if (typeof ctx.createLinearGradient !== 'function') return fallback;
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  for (const [offset, color] of stops) g.addColorStop(offset, color);
+  return g;
+}
+
+function radialGrad(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  r0: number,
+  x1: number,
+  y1: number,
+  r1: number,
+  stops: Array<[number, string]>,
+  fallback: string
+): CanvasGradient | string {
+  if (typeof ctx.createRadialGradient !== 'function') return fallback;
+  const g = ctx.createRadialGradient(x0, y0, r0, x1, y1, r1);
+  for (const [offset, color] of stops) g.addColorStop(offset, color);
+  return g;
+}
+
+function hexToRgbaSafe(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return `rgba(236, 72, 153, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if ([r, g, b].some(Number.isNaN)) return `rgba(236, 72, 153, ${alpha})`;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 /**
  * Renders Angelfish (Manfish) - majestic centerpiece with tall vertical fins
  */
-export function drawAngelfish(ctx: CanvasRenderingContext2D, fish: FishParticle, tailWag: number): void {
+export function drawAngelfish(
+  ctx: CanvasRenderingContext2D,
+  fish: FishParticle,
+  tailWag: number,
+  rimColor: string = 'rgba(155, 245, 240, 0.5)'
+): void {
   ctx.save();
   const scale = fish.size / 68;
   ctx.scale(scale, scale);
+  const finSway = tailWag * 8;
 
   // 1. Long Ventral thread fins
-  ctx.strokeStyle = '#f8fafc';
+  ctx.strokeStyle = 'rgba(248, 250, 252, 0.78)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.moveTo(4, 8);
-  ctx.quadraticCurveTo(2, 28, -8, 42);
+  ctx.quadraticCurveTo(2, 28, -8 + finSway * 0.6, 42);
   ctx.stroke();
 
   ctx.beginPath();
   ctx.moveTo(8, 8);
-  ctx.quadraticCurveTo(6, 26, -4, 40);
+  ctx.quadraticCurveTo(6, 26, -4 + finSway * 0.5, 40);
   ctx.stroke();
 
-  // 2. Majestic Dorsal Fin (tall, swept back)
-  ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+  // 2. Majestic Dorsal Fin (tall, swept back, translucent gradient)
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -12,
+    -16,
+    -46,
+    [
+      [0, 'rgba(226, 232, 240, 0.85)'],
+      [0.65, 'rgba(186, 212, 226, 0.45)'],
+      [1, 'rgba(186, 212, 226, 0.14)'],
+    ],
+    'rgba(226, 232, 240, 0.85)'
+  );
   ctx.beginPath();
   ctx.moveTo(5, -12);
-  ctx.quadraticCurveTo(2, -38, -16, -46);
+  ctx.quadraticCurveTo(2, -38, -16 + finSway * 0.5, -46);
   ctx.lineTo(-14, -14);
   ctx.closePath();
   ctx.fill();
 
   // Dorsal fin dark spine accent
-  ctx.strokeStyle = '#334155';
+  ctx.strokeStyle = 'rgba(51, 65, 85, 0.85)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(5, -12);
-  ctx.quadraticCurveTo(2, -38, -16, -46);
+  ctx.quadraticCurveTo(2, -38, -16 + finSway * 0.5, -46);
   ctx.stroke();
 
-  // 3. Long Anal Fin (swept back downwards)
-  ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+  // 3. Long Anal Fin (swept back downwards, translucent gradient)
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    10,
+    -18,
+    42,
+    [
+      [0, 'rgba(226, 232, 240, 0.85)'],
+      [0.65, 'rgba(186, 212, 226, 0.45)'],
+      [1, 'rgba(186, 212, 226, 0.14)'],
+    ],
+    'rgba(226, 232, 240, 0.85)'
+  );
   ctx.beginPath();
   ctx.moveTo(2, 10);
-  ctx.quadraticCurveTo(-2, 34, -18, 42);
+  ctx.quadraticCurveTo(-2, 34, -18 + finSway * 0.5, 42);
   ctx.lineTo(-15, 10);
   ctx.closePath();
   ctx.fill();
 
-  // 4. Diamond Body (flat disc)
-  ctx.fillStyle = '#f1f5f9';
+  // Subtle translucent fin rays
+  ctx.strokeStyle = 'rgba(241, 245, 249, 0.25)';
+  ctx.lineWidth = 0.7;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(1 - i * 4, -11);
+    ctx.quadraticCurveTo(-2 - i * 3, -28, -14 + finSway * 0.35 + i * 2, -38 + i * 7);
+    ctx.moveTo(-1 - i * 4, 10);
+    ctx.quadraticCurveTo(-4 - i * 3, 25, -15 + finSway * 0.35 + i * 2, 35 - i * 6);
+    ctx.stroke();
+  }
+
+  // 4. Diamond Body (flat disc with 3D pearlescent gradient)
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -14,
+    0,
+    14,
+    [
+      [0, '#cbd5e1'],
+      [0.32, '#f8fafc'],
+      [0.75, '#dbe4ee'],
+      [1, '#94a3b8'],
+    ],
+    '#f1f5f9'
+  );
   ctx.beginPath();
   ctx.moveTo(22, 0); // nose
   ctx.lineTo(6, -14);
@@ -815,7 +914,7 @@ export function drawAngelfish(ctx: CanvasRenderingContext2D, fish: FishParticle,
   ctx.fill();
 
   // Subtle pearlescent silver & yellow sheen
-  ctx.fillStyle = 'rgba(250, 204, 21, 0.2)';
+  ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
   ctx.beginPath();
   ctx.ellipse(4, -3, 10, 6, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -842,7 +941,16 @@ export function drawAngelfish(ctx: CanvasRenderingContext2D, fish: FishParticle,
   ctx.lineTo(-12, 9);
   ctx.stroke();
 
-  // Eye (bright red/orange ring)
+  // Rim highlight along upper diamond shoulder
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.moveTo(20, -1);
+  ctx.lineTo(6, -13);
+  ctx.lineTo(-14, -6);
+  ctx.stroke();
+
+  // Eye (bright red/orange ring with specular highlight)
   ctx.fillStyle = '#ef4444';
   ctx.beginPath();
   ctx.arc(13, -2, 2.5, 0, Math.PI * 2);
@@ -851,17 +959,33 @@ export function drawAngelfish(ctx: CanvasRenderingContext2D, fish: FishParticle,
   ctx.beginPath();
   ctx.arc(13, -2, 1.2, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(13.5, -2.6, 0.55, 0, Math.PI * 2);
+  ctx.fill();
 
-  // 5. Caudal Tail with animated wag
+  // 5. Caudal Tail with S-curve flex & translucent gradient
   ctx.save();
   ctx.translate(-20, 0);
   ctx.rotate(tailWag);
-  ctx.fillStyle = 'rgba(226, 232, 240, 0.8)';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    0,
+    -16,
+    0,
+    [
+      [0, 'rgba(226, 232, 240, 0.78)'],
+      [1, 'rgba(203, 213, 225, 0.25)'],
+    ],
+    'rgba(226, 232, 240, 0.8)'
+  );
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.lineTo(-16, -12);
-  ctx.lineTo(-12, 0);
-  ctx.lineTo(-16, 12);
+  ctx.quadraticCurveTo(-8, -7 + finSway * 0.25, -16, -12 + finSway * 0.45);
+  ctx.lineTo(-12, finSway * 0.2);
+  ctx.quadraticCurveTo(-14, 7 + finSway * 0.35, -16, 12 + finSway * 0.45);
+  ctx.quadraticCurveTo(-8, 6, 0, 0);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -872,34 +996,75 @@ export function drawAngelfish(ctx: CanvasRenderingContext2D, fish: FishParticle,
 /**
  * Renders Harlequin Rasbora - copper body with signature black triangular wedge patch
  */
-export function drawRasbora(ctx: CanvasRenderingContext2D, fish: FishParticle, tailWag: number): void {
+export function drawRasbora(
+  ctx: CanvasRenderingContext2D,
+  fish: FishParticle,
+  tailWag: number,
+  rimColor: string = 'rgba(155, 245, 240, 0.5)'
+): void {
   ctx.save();
   const len = Math.max(1, Math.abs(fish.size));
   const hgt = Math.max(1, Math.abs(fish.size) * 0.42);
+  const sFlex = tailWag * hgt * 0.55;
 
-  // 1. Dorsal Fin (translucent red with black edge)
-  ctx.fillStyle = 'rgba(239, 68, 68, 0.85)';
+  // 1. Dorsal Fin (translucent red-orange gradient)
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -hgt * 0.7,
+    -len * 0.16,
+    -hgt * 1.7,
+    [
+      [0, 'rgba(239, 68, 68, 0.85)'],
+      [1, 'rgba(251, 146, 60, 0.32)'],
+    ],
+    'rgba(239, 68, 68, 0.85)'
+  );
   ctx.beginPath();
   ctx.moveTo(len * 0.05, -hgt * 0.8);
-  ctx.lineTo(-len * 0.15, -hgt * 1.7);
+  ctx.lineTo(-len * 0.15 + sFlex * 0.4, -hgt * 1.7);
   ctx.lineTo(-len * 0.22, -hgt * 0.6);
   ctx.closePath();
   ctx.fill();
 
-  // 2. Shimmering Copper-Orange Body
-  ctx.fillStyle = '#fb923c';
+  // 2. Shimmering Copper-Orange Body (3D dorsal-ventral gradient)
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -hgt,
+    0,
+    hgt,
+    [
+      [0, '#c2410c'],
+      [0.45, '#fb923c'],
+      [0.82, '#fed7aa'],
+      [1, '#fff7ed'],
+    ],
+    '#fb923c'
+  );
   ctx.beginPath();
   ctx.ellipse(0, 0, Math.max(0.1, len * 0.5), Math.max(0.1, hgt), 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Golden belly highlight
-  ctx.fillStyle = '#fef08a';
+  ctx.fillStyle = 'rgba(254, 240, 138, 0.75)';
   ctx.beginPath();
   ctx.ellipse(len * 0.1, hgt * 0.3, Math.max(0.1, len * 0.25), Math.max(0.1, hgt * 0.4), 0, 0, Math.PI * 2);
   ctx.fill();
 
   // 3. Signature Black Triangular Wedge Patch (Harlequin mark)
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    -len * 0.05,
+    0,
+    -len * 0.45,
+    0,
+    [
+      [0, '#0f172a'],
+      [1, '#1e293b'],
+    ],
+    '#0f172a'
+  );
   ctx.beginPath();
   ctx.moveTo(-len * 0.05, -hgt * 0.2);
   ctx.lineTo(-len * 0.45, -hgt * 0.1);
@@ -913,7 +1078,15 @@ export function drawRasbora(ctx: CanvasRenderingContext2D, fish: FishParticle, t
   ctx.lineWidth = 1;
   ctx.stroke();
 
-  // Eye
+  // Dorsal rim highlight
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(len * 0.38, -hgt * 0.45);
+  ctx.quadraticCurveTo(0, -hgt * 0.95, -len * 0.36, -hgt * 0.4);
+  ctx.stroke();
+
+  // Eye with specular catchlight
   ctx.fillStyle = '#f97316';
   ctx.beginPath();
   ctx.arc(len * 0.32, -hgt * 0.15, 2.8, 0, Math.PI * 2);
@@ -922,17 +1095,32 @@ export function drawRasbora(ctx: CanvasRenderingContext2D, fish: FishParticle, t
   ctx.beginPath();
   ctx.arc(len * 0.32, -hgt * 0.15, 1.4, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(len * 0.3, -hgt * 0.22, 0.6, 0, Math.PI * 2);
+  ctx.fill();
 
-  // 4. Caudal Tail with tail wag
+  // 4. Caudal Tail with S-curve flex & translucent gradient
   ctx.save();
   ctx.translate(-len * 0.48, 0);
   ctx.rotate(tailWag);
-  ctx.fillStyle = 'rgba(249, 115, 22, 0.85)';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    0,
+    -len * 0.38,
+    0,
+    [
+      [0, 'rgba(249, 115, 22, 0.82)'],
+      [1, 'rgba(253, 186, 116, 0.3)'],
+    ],
+    'rgba(249, 115, 22, 0.85)'
+  );
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.lineTo(-len * 0.38, -hgt * 0.85);
-  ctx.lineTo(-len * 0.26, 0);
-  ctx.lineTo(-len * 0.38, hgt * 0.85);
+  ctx.quadraticCurveTo(-len * 0.2, -hgt * 0.45 + sFlex * 0.4, -len * 0.38, -hgt * 0.85 + sFlex * 0.8);
+  ctx.lineTo(-len * 0.26, sFlex * 0.3);
+  ctx.quadraticCurveTo(-len * 0.2, hgt * 0.45 + sFlex * 0.4, -len * 0.38, hgt * 0.85 + sFlex * 0.8);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -947,39 +1135,92 @@ export function drawGuppy(
   ctx: CanvasRenderingContext2D,
   fish: FishParticle,
   tailWag: number,
-  timeSec: number
+  timeSec: number,
+  rimColor: string = 'rgba(155, 245, 240, 0.5)'
 ): void {
   ctx.save();
   const len = Math.max(1, Math.abs(fish.size));
   const hgt = Math.max(1, Math.abs(fish.size) * 0.3);
+  const tailHex = fish.secondaryColor || '#ec4899';
 
-  // 1. Sleek Torpedo Body
-  ctx.fillStyle = '#cbd5e1';
+  // 1. Sleek Torpedo Body with 3D pearlescent gradient
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -hgt,
+    0,
+    hgt,
+    [
+      [0, '#64748b'],
+      [0.45, '#cbd5e1'],
+      [0.85, '#e2e8f0'],
+      [1, '#f8fafc'],
+    ],
+    '#cbd5e1'
+  );
   ctx.beginPath();
   ctx.ellipse(0, 0, Math.max(0.1, len * 0.45), Math.max(0.1, hgt), 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Pearlescent belly & metallic scales
-  ctx.fillStyle = '#38bdf8';
+  // Pearlescent belly & metallic cyan sheen
+  ctx.fillStyle = linearGrad(
+    ctx,
+    -len * 0.2,
+    0,
+    len * 0.25,
+    0,
+    [
+      [0, hexToRgbaSafe(tailHex, 0.55)],
+      [0.5, 'rgba(56, 189, 248, 0.78)'],
+      [1, 'rgba(165, 243, 252, 0.85)'],
+    ],
+    '#38bdf8'
+  );
   ctx.beginPath();
   ctx.ellipse(len * 0.05, 0, Math.max(0.1, len * 0.25), Math.max(0.1, hgt * 0.6), 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Eye
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  ctx.moveTo(len * 0.32, -hgt * 0.55);
+  ctx.quadraticCurveTo(0, -hgt * 0.95, -len * 0.32, -hgt * 0.45);
+  ctx.stroke();
+
+  // Glossy eye
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.arc(len * 0.3, -hgt * 0.2, 1.9, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = '#0f172a';
   ctx.beginPath();
-  ctx.arc(len * 0.3, -hgt * 0.2, 1.8, 0, Math.PI * 2);
+  ctx.arc(len * 0.3, -hgt * 0.2, 1.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(len * 0.29, -hgt * 0.26, 0.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // 2. Small Fluttering Dorsal Fin
-  ctx.fillStyle = fish.secondaryColor || '#ec4899';
+  // 2. Small Fluttering Dorsal Fin (translucent gradient)
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -hgt * 0.7,
+    -len * 0.2,
+    -hgt * 1.8,
+    [
+      [0, hexToRgbaSafe(tailHex, 0.85)],
+      [1, hexToRgbaSafe(tailHex, 0.32)],
+    ],
+    tailHex
+  );
   ctx.beginPath();
   ctx.moveTo(0, -hgt * 0.8);
   ctx.quadraticCurveTo(-len * 0.15, -hgt * 1.8, -len * 0.25, -hgt * 0.7);
   ctx.closePath();
   ctx.fill();
 
-  // 3. Wide Flowing Caudal Veil Tail (Dynamic wavy ribbon)
+  // 3. Wide Flowing Caudal Veil Tail (translucent gradient + fin rays + wave)
   ctx.save();
   ctx.translate(-len * 0.42, 0);
   ctx.rotate(tailWag);
@@ -988,7 +1229,19 @@ export function drawGuppy(
   const tailLength = len * 0.85;
   const tailSpread = hgt * 2.2;
 
-  ctx.fillStyle = fish.secondaryColor || '#ec4899';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    0,
+    -tailLength,
+    0,
+    [
+      [0, hexToRgbaSafe(tailHex, 0.88)],
+      [0.65, hexToRgbaSafe(tailHex, 0.62)],
+      [1, hexToRgbaSafe(tailHex, 0.22)],
+    ],
+    tailHex
+  );
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.bezierCurveTo(
@@ -1011,13 +1264,20 @@ export function drawGuppy(
   ctx.closePath();
   ctx.fill();
 
-  // Tail luminous streaks / highlights
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(-tailLength * 0.5, wave, -tailLength * 0.95, wave);
-  ctx.stroke();
+  // Tail luminous fin rays / streaks
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+  ctx.lineWidth = 0.75;
+  for (let r = -1; r <= 1; r++) {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(
+      -tailLength * 0.5,
+      r * tailSpread * 0.3 + wave * 0.7,
+      -tailLength * 0.94,
+      r * tailSpread * 0.48 + wave
+    );
+    ctx.stroke();
+  }
 
   ctx.restore();
 
@@ -1027,13 +1287,29 @@ export function drawGuppy(
 /**
  * Renders Shark (Hiu) - sleek apex predator with sharp dorsal and heterocercal tail
  */
-export function drawShark(ctx: CanvasRenderingContext2D, fish: FishParticle, tailWag: number): void {
+export function drawShark(
+  ctx: CanvasRenderingContext2D,
+  fish: FishParticle,
+  tailWag: number,
+  rimColor: string = 'rgba(155, 245, 240, 0.45)'
+): void {
   ctx.save();
   const scale = fish.size / 40;
   ctx.scale(scale, scale);
 
-  // 1. Sharp dorsal fin
-  ctx.fillStyle = '#334155';
+  // 1. Sharp dorsal fin with subtle gradient
+  ctx.fillStyle = linearGrad(
+    ctx,
+    -4,
+    -8,
+    -12,
+    -26,
+    [
+      [0, '#475569'],
+      [1, '#1e293b'],
+    ],
+    '#334155'
+  );
   ctx.beginPath();
   ctx.moveTo(-4, -8);
   ctx.lineTo(-12, -26);
@@ -1041,8 +1317,21 @@ export function drawShark(ctx: CanvasRenderingContext2D, fish: FishParticle, tai
   ctx.closePath();
   ctx.fill();
 
-  // 2. Torpedo Body
-  ctx.fillStyle = '#475569';
+  // 2. Torpedo Body with 3D countershading gradient
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -14,
+    0,
+    12,
+    [
+      [0, '#1e293b'],
+      [0.45, '#475569'],
+      [0.72, '#94a3b8'],
+      [1, '#e2e8f0'],
+    ],
+    '#475569'
+  );
   ctx.beginPath();
   ctx.moveTo(32, 0); // sharp snout
   ctx.quadraticCurveTo(12, -14, -20, -8); // upper curved back
@@ -1052,7 +1341,18 @@ export function drawShark(ctx: CanvasRenderingContext2D, fish: FishParticle, tai
   ctx.fill();
 
   // 3. Pale Ventral Underbelly
-  ctx.fillStyle = '#f1f5f9';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    0,
+    0,
+    11,
+    [
+      [0, 'rgba(226, 232, 240, 0.85)'],
+      [1, '#f8fafc'],
+    ],
+    '#f1f5f9'
+  );
   ctx.beginPath();
   ctx.moveTo(28, 0);
   ctx.quadraticCurveTo(8, 2, -20, 0);
@@ -1061,7 +1361,18 @@ export function drawShark(ctx: CanvasRenderingContext2D, fish: FishParticle, tai
   ctx.fill();
 
   // 4. Pectoral Fin (swept back)
-  ctx.fillStyle = '#334155';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    4,
+    4,
+    -4,
+    18,
+    [
+      [0, '#475569'],
+      [1, '#1e293b'],
+    ],
+    '#334155'
+  );
   ctx.beginPath();
   ctx.moveTo(8, 4);
   ctx.lineTo(-4, 18);
@@ -1070,7 +1381,7 @@ export function drawShark(ctx: CanvasRenderingContext2D, fish: FishParticle, tai
   ctx.fill();
 
   // 5. Gill slits
-  ctx.strokeStyle = '#1e293b';
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
   ctx.lineWidth = 1;
   for (let g = 0; g < 4; g++) {
     ctx.beginPath();
@@ -1079,6 +1390,14 @@ export function drawShark(ctx: CanvasRenderingContext2D, fish: FishParticle, tai
     ctx.stroke();
   }
 
+  // Rim highlight along back
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(29, -1.5);
+  ctx.quadraticCurveTo(12, -13, -20, -7.5);
+  ctx.stroke();
+
   // 6. Predatory eye
   ctx.fillStyle = '#0f172a';
   ctx.beginPath();
@@ -1086,19 +1405,31 @@ export function drawShark(ctx: CanvasRenderingContext2D, fish: FishParticle, tai
   ctx.fill();
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(22.5, -3.5, 0.6, 0, Math.PI * 2);
+  ctx.arc(22.5, -3.5, 0.65, 0, Math.PI * 2);
   ctx.fill();
 
-  // 7. Caudal Tail with tailWag (Heterocercal: upper lobe longer)
+  // 7. Caudal Tail with S-curve flex
   ctx.save();
   ctx.translate(-32, 0);
   ctx.rotate(tailWag * 1.2);
-  ctx.fillStyle = '#334155';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    0,
+    -18,
+    0,
+    [
+      [0, '#475569'],
+      [1, '#1e293b'],
+    ],
+    '#334155'
+  );
+  const tFlex = tailWag * 7;
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.lineTo(-18, -20); // upper long lobe
-  ctx.lineTo(-10, -3);
-  ctx.lineTo(-14, 12); // lower shorter lobe
+  ctx.quadraticCurveTo(-9, -10 + tFlex * 0.4, -18, -20 + tFlex); // upper long lobe
+  ctx.lineTo(-10, -3 + tFlex * 0.25);
+  ctx.quadraticCurveTo(-12, 5 + tFlex * 0.4, -14, 12 + tFlex * 0.7); // lower shorter lobe
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -1113,41 +1444,50 @@ export function drawWhale(
   ctx: CanvasRenderingContext2D,
   fish: FishParticle,
   tailWag: number,
-  _timeSec: number = 0
+  _timeSec: number = 0,
+  rimColor: string = 'rgba(147, 197, 253, 0.45)'
 ): void {
   ctx.save();
   const scale = fish.size / 54;
   ctx.scale(scale, scale);
 
   // 1. Massive Oceanic Blue Body with Depth Gradient
-  let bodyGrad: CanvasGradient | string = '#1e3a5f';
-  if (ctx.createLinearGradient) {
-    const grad = ctx.createLinearGradient(0, -20, 0, 18);
-    grad.addColorStop(0, '#0c2340');    // Deep midnight oceanic blue at top
-    grad.addColorStop(0.45, '#1e3a5f'); // Rich navy blue midbody
-    grad.addColorStop(1, '#255784');    // Illuminated ocean blue belly base
-    bodyGrad = grad;
-  }
-  ctx.fillStyle = bodyGrad;
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -20,
+    0,
+    18,
+    [
+      [0, '#0c2340'],
+      [0.45, '#1e3a5f'],
+      [1, '#255784'],
+    ],
+    '#1e3a5f'
+  );
   ctx.beginPath();
-  ctx.moveTo(44, -3);                       // Rounded snout tip
-  ctx.quadraticCurveTo(34, -18, 6, -18);   // Forehead / blowhole arch
-  ctx.quadraticCurveTo(-18, -17, -44, -2); // Spine arch down to tail peduncle
-  ctx.quadraticCurveTo(-22, 21, 20, 15);   // Deep ventral belly arch
-  ctx.quadraticCurveTo(42, 10, 44, -3);    // Lower jaw up to snout tip
+  ctx.moveTo(44, -3);
+  ctx.quadraticCurveTo(34, -18, 6, -18);
+  ctx.quadraticCurveTo(-18, -17, -44, -2);
+  ctx.quadraticCurveTo(-22, 21, 20, 15);
+  ctx.quadraticCurveTo(42, 10, 44, -3);
   ctx.closePath();
   ctx.fill();
 
   // 2. Ventral Grooves / Throat Pleats (Baleen underbelly plate with gradient)
-  let bellyGrad: CanvasGradient | string = '#93c5fd';
-  if (ctx.createLinearGradient) {
-    const bGrad = ctx.createLinearGradient(0, 2, 0, 17);
-    bGrad.addColorStop(0, '#bae6fd');
-    bGrad.addColorStop(0.5, '#7dd3fc');
-    bGrad.addColorStop(1, '#38bdf8');
-    bellyGrad = bGrad;
-  }
-  ctx.fillStyle = bellyGrad;
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    2,
+    0,
+    17,
+    [
+      [0, '#bae6fd'],
+      [0.5, '#7dd3fc'],
+      [1, '#38bdf8'],
+    ],
+    '#93c5fd'
+  );
   ctx.beginPath();
   ctx.moveTo(40, 2);
   ctx.quadraticCurveTo(20, 16, -12, 11);
@@ -1199,15 +1539,28 @@ export function drawWhale(
     ctx.fill();
   }
 
+  // Dorsal theme rim highlight
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(39, -8);
+  ctx.quadraticCurveTo(26, -17.5, 6, -17.5);
+  ctx.quadraticCurveTo(-16, -16.5, -40, -3);
+  ctx.stroke();
+
   // 5. Curved Dorsal Fin far back with gradient
-  let dorsalGrad: CanvasGradient | string = '#0b1d33';
-  if (ctx.createLinearGradient) {
-    const dGrad = ctx.createLinearGradient(-18, -11, -25, -20);
-    dGrad.addColorStop(0, '#152e4d');
-    dGrad.addColorStop(1, '#081729');
-    dorsalGrad = dGrad;
-  }
-  ctx.fillStyle = dorsalGrad;
+  ctx.fillStyle = linearGrad(
+    ctx,
+    -18,
+    -11,
+    -25,
+    -20,
+    [
+      [0, '#152e4d'],
+      [1, '#081729'],
+    ],
+    '#0b1d33'
+  );
   ctx.beginPath();
   ctx.moveTo(-15, -13);
   ctx.quadraticCurveTo(-18, -21, -24, -20);
@@ -1216,14 +1569,18 @@ export function drawWhale(
   ctx.fill();
 
   // 6. Graceful Pectoral Flipper with shading and rim highlight
-  let flipperGrad: CanvasGradient | string = '#17365d';
-  if (ctx.createLinearGradient) {
-    const fGrad = ctx.createLinearGradient(10, 5, -9, 27);
-    fGrad.addColorStop(0, '#1f4775');
-    fGrad.addColorStop(1, '#0e243f');
-    flipperGrad = fGrad;
-  }
-  ctx.fillStyle = flipperGrad;
+  ctx.fillStyle = linearGrad(
+    ctx,
+    10,
+    5,
+    -9,
+    27,
+    [
+      [0, '#1f4775'],
+      [1, '#0e243f'],
+    ],
+    '#17365d'
+  );
   ctx.beginPath();
   ctx.moveTo(10, 5);
   ctx.quadraticCurveTo(6, 22, -7, 28);
@@ -1232,7 +1589,7 @@ export function drawWhale(
   ctx.closePath();
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(147, 197, 253, 0.4)';
+  ctx.strokeStyle = rimColor;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(10, 5);
@@ -1240,59 +1597,57 @@ export function drawWhale(
   ctx.stroke();
 
   // 7. Expressive Eye with iris, pupil, and specular catchlight
-  // Eye socket shadow
   ctx.fillStyle = 'rgba(10, 25, 47, 0.35)';
   ctx.beginPath();
   ctx.arc(30, -3, 3.2, 0, Math.PI * 2);
   ctx.fill();
-  // Sclera
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(30, -3, 2.4, 0, Math.PI * 2);
   ctx.fill();
-  // Iris & Pupil
   ctx.fillStyle = '#0f172a';
   ctx.beginPath();
   ctx.arc(30.4, -3, 1.4, 0, Math.PI * 2);
   ctx.fill();
-  // Specular catchlight
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(31.1, -3.7, 0.7, 0, Math.PI * 2);
   ctx.fill();
 
-  // 8. Balanced Whale Tail Fluke with smooth notch and gradient
+  // 8. Balanced Whale Tail Fluke with smooth notch, S-curve flex, and gradient
   ctx.save();
   ctx.translate(-44, -2);
   ctx.rotate(tailWag * 0.85);
+  const fFlex = tailWag * 5;
 
-  let flukeGrad: CanvasGradient | string = '#17365d';
-  if (ctx.createLinearGradient) {
-    const flkGrad = ctx.createLinearGradient(0, 0, -18, 0);
-    flkGrad.addColorStop(0, '#1e4470');
-    flkGrad.addColorStop(1, '#0b1d33');
-    flukeGrad = flkGrad;
-  }
-  ctx.fillStyle = flukeGrad;
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    0,
+    -18,
+    0,
+    [
+      [0, '#1e4470'],
+      [1, '#0b1d33'],
+    ],
+    '#17365d'
+  );
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  // Upper lobe (scaled down ~35-40% for balanced proportions)
-  ctx.bezierCurveTo(-7, -11, -18, -15, -16, -4.5);
-  ctx.quadraticCurveTo(-14, -1.5, -10, 0); // Upper notch side
-  // Lower lobe
-  ctx.quadraticCurveTo(-14, 1.5, -16, 4.5);
-  ctx.bezierCurveTo(-18, 15, -7, 11, 0, 0);
+  ctx.bezierCurveTo(-7, -11 + fFlex * 0.4, -18, -15 + fFlex, -16, -4.5 + fFlex * 0.6);
+  ctx.quadraticCurveTo(-14, -1.5 + fFlex * 0.3, -10, fFlex * 0.2);
+  ctx.quadraticCurveTo(-14, 1.5 + fFlex * 0.3, -16, 4.5 + fFlex * 0.6);
+  ctx.bezierCurveTo(-18, 15 + fFlex, -7, 11 + fFlex * 0.4, 0, 0);
   ctx.closePath();
   ctx.fill();
 
-  // Fluke notch highlight
   ctx.strokeStyle = 'rgba(147, 197, 253, 0.35)';
   ctx.lineWidth = 0.8;
   ctx.beginPath();
-  ctx.moveTo(-10, 0);
-  ctx.quadraticCurveTo(-14, -1.5, -16, -4.5);
-  ctx.moveTo(-10, 0);
-  ctx.quadraticCurveTo(-14, 1.5, -16, 4.5);
+  ctx.moveTo(-10, fFlex * 0.2);
+  ctx.quadraticCurveTo(-14, -1.5 + fFlex * 0.3, -16, -4.5 + fFlex * 0.6);
+  ctx.moveTo(-10, fFlex * 0.2);
+  ctx.quadraticCurveTo(-14, 1.5 + fFlex * 0.3, -16, 4.5 + fFlex * 0.6);
   ctx.stroke();
   ctx.restore();
 
@@ -1327,14 +1682,26 @@ export function drawDolphin(
   ctx: CanvasRenderingContext2D,
   fish: FishParticle,
   tailWag: number,
-  _timeSec: number = 0
+  _timeSec: number = 0,
+  rimColor: string = 'rgba(155, 245, 240, 0.5)'
 ): void {
   ctx.save();
   const scale = fish.size / 38;
   ctx.scale(scale, scale);
 
-  // 1. Sleek falcate dorsal fin
-  ctx.fillStyle = '#0284c7';
+  // 1. Sleek falcate dorsal fin with gradient
+  ctx.fillStyle = linearGrad(
+    ctx,
+    -2,
+    -9,
+    -14,
+    -20,
+    [
+      [0, '#0284c7'],
+      [1, '#0369a1'],
+    ],
+    '#0284c7'
+  );
   ctx.beginPath();
   ctx.moveTo(-2, -9);
   ctx.quadraticCurveTo(-4, -22, -14, -20);
@@ -1342,8 +1709,21 @@ export function drawDolphin(
   ctx.closePath();
   ctx.fill();
 
-  // 2. Streamlined Body
-  ctx.fillStyle = '#38bdf8';
+  // 2. Streamlined Body with 3D dorsal-ventral gradient
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -12,
+    0,
+    9,
+    [
+      [0, '#0369a1'],
+      [0.45, '#38bdf8'],
+      [0.78, '#bae6fd'],
+      [1, '#f0f9ff'],
+    ],
+    '#38bdf8'
+  );
   ctx.beginPath();
   ctx.moveTo(30, 1); // beak tip
   ctx.lineTo(24, -2);
@@ -1355,7 +1735,18 @@ export function drawDolphin(
   ctx.fill();
 
   // 3. Soft white ventral underbelly
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    2,
+    0,
+    9,
+    [
+      [0, 'rgba(248, 250, 252, 0.8)'],
+      [1, '#ffffff'],
+    ],
+    '#f8fafc'
+  );
   ctx.beginPath();
   ctx.moveTo(22, 2);
   ctx.quadraticCurveTo(6, 7, -18, 2);
@@ -1364,13 +1755,33 @@ export function drawDolphin(
   ctx.fill();
 
   // 4. Pectoral Flipper
-  ctx.fillStyle = '#0284c7';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    8,
+    4,
+    -6,
+    16,
+    [
+      [0, '#0284c7'],
+      [1, '#0c4a6e'],
+    ],
+    '#0284c7'
+  );
   ctx.beginPath();
   ctx.moveTo(8, 4);
   ctx.quadraticCurveTo(4, 16, -6, 16);
   ctx.quadraticCurveTo(-2, 10, 4, 4);
   ctx.closePath();
   ctx.fill();
+
+  // Dorsal rim light
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(23, -2);
+  ctx.quadraticCurveTo(19, -11.5, 4, -10.5);
+  ctx.quadraticCurveTo(-13, -9.5, -26, -1);
+  ctx.stroke();
 
   // 5. Expressive eye
   ctx.fillStyle = '#0f172a';
@@ -1379,20 +1790,32 @@ export function drawDolphin(
   ctx.fill();
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(16.4, -2.4, 0.6, 0, Math.PI * 2);
+  ctx.arc(16.4, -2.4, 0.65, 0, Math.PI * 2);
   ctx.fill();
 
-  // 6. Horizontal undulating Fluke
+  // 6. Horizontal undulating Fluke with S-curve flex
   ctx.save();
   ctx.translate(-28, 0);
   ctx.rotate(tailWag * 1.3);
-  ctx.fillStyle = '#0284c7';
+  const fFlex = tailWag * 5;
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    0,
+    -16,
+    0,
+    [
+      [0, '#0284c7'],
+      [1, '#075985'],
+    ],
+    '#0284c7'
+  );
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(-8, -14, -16, -12);
-  ctx.lineTo(-10, 0);
-  ctx.lineTo(-16, 12);
-  ctx.quadraticCurveTo(-8, 14, 0, 0);
+  ctx.quadraticCurveTo(-8, -14 + fFlex * 0.5, -16, -12 + fFlex);
+  ctx.lineTo(-10, fFlex * 0.3);
+  ctx.lineTo(-16, 12 + fFlex);
+  ctx.quadraticCurveTo(-8, 14 + fFlex * 0.5, 0, 0);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -1407,13 +1830,13 @@ export function drawMantaRay(
   ctx: CanvasRenderingContext2D,
   fish: FishParticle,
   _tailWag: number = 0,
-  timeSec: number = 0
+  timeSec: number = 0,
+  rimColor: string = 'rgba(155, 245, 240, 0.45)'
 ): void {
   ctx.save();
   const scale = fish.size / 34;
   ctx.scale(scale, scale);
 
-  // Pectoral wing flap wave calculation
   const wingFlap = Math.sin(fish.tailPhase * 1.8 + timeSec * 2) * 6;
 
   // 1. Cephalic Horns (front filter lobes)
@@ -1432,23 +1855,42 @@ export function drawMantaRay(
   ctx.closePath();
   ctx.fill();
 
-  // 2. Broad Diamond Wing Disc
-  ctx.fillStyle = '#1e293b';
+  // 2. Broad Diamond Wing Disc with 3D gradient
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -28,
+    0,
+    28,
+    [
+      [0, '#0f172a'],
+      [0.45, '#334155'],
+      [0.55, '#1e293b'],
+      [1, '#090f1d'],
+    ],
+    '#1e293b'
+  );
   ctx.beginPath();
-  ctx.moveTo(20, 0); // head
-  // Left wing tip (sweeps up/down with wingFlap)
+  ctx.moveTo(20, 0);
   ctx.bezierCurveTo(8, -14, 4, -26 + wingFlap, -8, -28 + wingFlap);
   ctx.quadraticCurveTo(-10, -16, -18, -2);
-  ctx.lineTo(-24, 0); // tail root
+  ctx.lineTo(-24, 0);
   ctx.lineTo(-18, 2);
-  // Right wing tip
   ctx.quadraticCurveTo(-10, 16, -8, 28 - wingFlap);
   ctx.bezierCurveTo(4, 26 - wingFlap, 8, 14, 20, 0);
   ctx.closePath();
   ctx.fill();
 
+  // Leading wing rim light
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  ctx.moveTo(19, -1);
+  ctx.bezierCurveTo(8, -14, 4, -25 + wingFlap, -8, -27 + wingFlap);
+  ctx.stroke();
+
   // 3. Elegant dorsal shoulder markings
-  ctx.fillStyle = 'rgba(203, 213, 225, 0.4)';
+  ctx.fillStyle = 'rgba(203, 213, 225, 0.36)';
   ctx.beginPath();
   ctx.ellipse(2, -6, 7, 3, Math.PI / 6, 0, Math.PI * 2);
   ctx.ellipse(2, 6, 7, 3, -Math.PI / 6, 0, Math.PI * 2);
@@ -1461,14 +1903,15 @@ export function drawMantaRay(
   ctx.arc(14, 7, 1.4, 0, Math.PI * 2);
   ctx.fill();
 
-  // 5. Long whip tail
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.2;
+  // 5. Long S-curve whip tail
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1.25;
   ctx.lineCap = 'round';
-  const tailSway = Math.sin(fish.tailPhase) * 8;
+  const tailMid = Math.sin(fish.tailPhase - 0.9) * 5;
+  const tailSway = Math.sin(fish.tailPhase - 1.8) * 8.5;
   ctx.beginPath();
   ctx.moveTo(-24, 0);
-  ctx.quadraticCurveTo(-38, tailSway * 0.5, -52, tailSway);
+  ctx.quadraticCurveTo(-38, tailMid, -52, tailSway);
   ctx.stroke();
 
   ctx.restore();
@@ -1481,7 +1924,8 @@ export function drawPufferfish(
   ctx: CanvasRenderingContext2D,
   fish: FishParticle,
   tailWag: number,
-  timeSec: number = 0
+  timeSec: number = 0,
+  rimColor: string = 'rgba(155, 245, 240, 0.45)'
 ): void {
   ctx.save();
   const scale = fish.size / 24;
@@ -1501,17 +1945,57 @@ export function drawPufferfish(
     ctx.stroke();
   }
 
-  // 2. Round Plump Body
-  ctx.fillStyle = '#f59e0b';
+  // 2. Round Plump Body with 3D radial shading
+  ctx.fillStyle = radialGrad(
+    ctx,
+    2,
+    -4,
+    2,
+    0,
+    0,
+    14,
+    [
+      [0, '#fde047'],
+      [0.6, '#f59e0b'],
+      [1, '#b45309'],
+    ],
+    '#f59e0b'
+  );
   ctx.beginPath();
   ctx.ellipse(0, 0, 13, 11, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // 3. Creamy Underbelly
-  ctx.fillStyle = '#fef08a';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    0,
+    0,
+    10,
+    [
+      [0, 'rgba(254, 240, 138, 0.72)'],
+      [1, '#fffbeb'],
+    ],
+    '#fef08a'
+  );
   ctx.beginPath();
   ctx.ellipse(0, 4, 11, 6, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  // Soft dorsal spots
+  ctx.fillStyle = 'rgba(120, 53, 15, 0.25)';
+  [[-4, -5, 1.8], [1, -6.5, 1.5], [-7, -1.5, 1.4]].forEach(([sx, sy, sr]) => {
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Rim highlight
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  ctx.arc(0, 0, 11, -Math.PI * 0.82, -Math.PI * 0.18);
+  ctx.stroke();
 
   // 4. Pouty Beak Mouth
   ctx.fillStyle = '#b45309';
@@ -1533,22 +2017,33 @@ export function drawPufferfish(
   ctx.arc(8, -5, 1, 0, Math.PI * 2);
   ctx.fill();
 
-  // 6. Rapidly fluttering pectoral fin
+  // 6. Rapidly fluttering translucent pectoral fin
   const finFlutter = Math.sin(timeSec * 28) * 0.4;
   ctx.save();
   ctx.translate(1, 2);
   ctx.rotate(finFlutter);
-  ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+  ctx.fillStyle = 'rgba(254, 240, 138, 0.72)';
   ctx.beginPath();
   ctx.ellipse(0, 4, 2, 4.5, -Math.PI / 6, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // 7. Small fluttering caudal tail
+  // 7. Small fluttering translucent caudal tail
   ctx.save();
   ctx.translate(-13, 0);
   ctx.rotate(tailWag * 1.5);
-  ctx.fillStyle = '#d97706';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    0,
+    -7,
+    0,
+    [
+      [0, 'rgba(217, 119, 6, 0.85)'],
+      [1, 'rgba(253, 224, 71, 0.38)'],
+    ],
+    '#d97706'
+  );
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(-7, -6);
@@ -1569,40 +2064,64 @@ export function drawOrca(
   ctx: CanvasRenderingContext2D,
   fish: FishParticle,
   tailWag: number,
-  _timeSec: number = 0
+  _timeSec: number = 0,
+  rimColor: string = 'rgba(155, 245, 240, 0.45)'
 ): void {
   ctx.save();
   const scale = Math.max(0.1, fish.size) / 52;
   ctx.scale(scale, scale);
 
-  // 1. Towering Dorsal Fin (Iconic erect triangular dorsal fin pointing up along -Y)
-  ctx.fillStyle = '#090d16';
+  // 1. Towering Dorsal Fin
+  ctx.fillStyle = linearGrad(
+    ctx,
+    -2,
+    -10,
+    -12,
+    -32,
+    [
+      [0, '#1e293b'],
+      [1, '#020617'],
+    ],
+    '#090d16'
+  );
   ctx.beginPath();
   ctx.moveTo(-2, -10);
-  ctx.lineTo(-8, -32); // High towering apex
+  ctx.lineTo(-8, -32);
   ctx.quadraticCurveTo(-11, -33, -13, -28);
   ctx.quadraticCurveTo(-14, -18, -18, -9);
   ctx.closePath();
   ctx.fill();
 
-  // 2. Main Sleek Jet-Black Hydrodynamic Body
-  ctx.fillStyle = '#090d16';
+  // 2. Main Sleek Glossy Obsidian Hydrodynamic Body
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -14,
+    0,
+    13,
+    [
+      [0, '#020617'],
+      [0.52, '#1e293b'],
+      [1, '#090d16'],
+    ],
+    '#090d16'
+  );
   ctx.beginPath();
-  ctx.moveTo(34, 1); // Snout tip
-  ctx.quadraticCurveTo(24, -12, 6, -13); // Forehead / blowhole arch
-  ctx.quadraticCurveTo(-14, -13, -34, -3); // Back arch down to tail stock
-  ctx.quadraticCurveTo(-22, 13, 4, 12); // Belly arch
-  ctx.quadraticCurveTo(22, 9, 34, 1); // Chin to snout
+  ctx.moveTo(34, 1);
+  ctx.quadraticCurveTo(24, -12, 6, -13);
+  ctx.quadraticCurveTo(-14, -13, -34, -3);
+  ctx.quadraticCurveTo(-22, 13, 4, 12);
+  ctx.quadraticCurveTo(22, 9, 34, 1);
   ctx.closePath();
   ctx.fill();
 
-  // 3. Iconic Oval White Eye Patch (Just above & behind eye)
+  // 3. Iconic Oval White Eye Patch
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.ellipse(18, -6, 5.5, 2.6, -Math.PI / 10, 0, Math.PI * 2);
   ctx.fill();
 
-  // 4. White Saddle Patch (Behind dorsal fin)
+  // 4. White Saddle Patch
   ctx.fillStyle = 'rgba(226, 232, 240, 0.65)';
   ctx.beginPath();
   ctx.moveTo(-13, -9);
@@ -1612,24 +2131,55 @@ export function drawOrca(
   ctx.fill();
 
   // 5. White Underbelly & Throat Field
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    2,
+    0,
+    12,
+    [
+      [0, '#f8fafc'],
+      [1, '#cbd5e1'],
+    ],
+    '#ffffff'
+  );
   ctx.beginPath();
-  ctx.moveTo(30, 2); // Lower jaw
-  ctx.quadraticCurveTo(18, 9, 6, 9); // Throat & chest
-  ctx.quadraticCurveTo(-12, 11, -26, 4); // Ventral flank patch
+  ctx.moveTo(30, 2);
+  ctx.quadraticCurveTo(18, 9, 6, 9);
+  ctx.quadraticCurveTo(-12, 11, -26, 4);
   ctx.quadraticCurveTo(-18, 12, 2, 11);
   ctx.quadraticCurveTo(18, 8, 30, 2);
   ctx.closePath();
   ctx.fill();
 
   // 6. Large Rounded Pectoral Paddle Flipper
-  ctx.fillStyle = '#090d16';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    8,
+    6,
+    -4,
+    19,
+    [
+      [0, '#1e293b'],
+      [1, '#020617'],
+    ],
+    '#090d16'
+  );
   ctx.beginPath();
   ctx.moveTo(10, 6);
   ctx.quadraticCurveTo(4, 20, -4, 19);
   ctx.quadraticCurveTo(-10, 16, -2, 6);
   ctx.closePath();
   ctx.fill();
+
+  // Dorsal theme rim highlight
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(28, -5);
+  ctx.quadraticCurveTo(16, -12.5, 6, -12.5);
+  ctx.quadraticCurveTo(-14, -12.5, -31, -3.5);
+  ctx.stroke();
 
   // 7. Orca Eye
   ctx.fillStyle = '#000000';
@@ -1641,17 +2191,18 @@ export function drawOrca(
   ctx.arc(22.5, -2, 0.6, 0, Math.PI * 2);
   ctx.fill();
 
-  // 8. Caudal Fluke (Horizontal whale tail with wag)
+  // 8. Caudal Fluke with S-curve flex
   ctx.save();
   ctx.translate(-34, -2);
   ctx.rotate(tailWag * 1.25);
+  const fFlex = tailWag * 5.5;
   ctx.fillStyle = '#090d16';
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(-10, -18, -18, -15);
-  ctx.lineTo(-12, 0); // Center notch
-  ctx.lineTo(-18, 15);
-  ctx.quadraticCurveTo(-10, 18, 0, 0);
+  ctx.quadraticCurveTo(-10, -18 + fFlex * 0.5, -18, -15 + fFlex);
+  ctx.lineTo(-12, fFlex * 0.3);
+  ctx.lineTo(-18, 15 + fFlex);
+  ctx.quadraticCurveTo(-10, 18 + fFlex * 0.5, 0, 0);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -1667,16 +2218,16 @@ export function drawTurtle(
   ctx: CanvasRenderingContext2D,
   fish: FishParticle,
   _tailWag: number = 0,
-  _timeSec: number = 0
+  _timeSec: number = 0,
+  rimColor: string = 'rgba(155, 245, 240, 0.45)'
 ): void {
   ctx.save();
   const scale = Math.max(0.1, fish.size) / 36;
   ctx.scale(scale, scale);
 
-  // Rowing flipper rhythm (synchronous graceful sweep)
   const flipperAngle = Math.sin(fish.tailPhase * 1.4) * 0.45;
 
-  // 1. Far Rear Flipper (Behind body)
+  // 1. Far Rear Flipper
   ctx.fillStyle = '#166534';
   ctx.beginPath();
   ctx.moveTo(-16, 5);
@@ -1685,11 +2236,22 @@ export function drawTurtle(
   ctx.closePath();
   ctx.fill();
 
-  // 2. Far Front Flipper (Top stroke behind shell)
+  // 2. Far Front Flipper
   ctx.save();
   ctx.translate(12, -2);
   ctx.rotate(-flipperAngle * 0.7 - 0.2);
-  ctx.fillStyle = '#14532d';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    0,
+    -2,
+    -24,
+    [
+      [0, '#166534'],
+      [1, '#052e16'],
+    ],
+    '#14532d'
+  );
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.quadraticCurveTo(8, -16, -2, -24);
@@ -1698,7 +2260,7 @@ export function drawTurtle(
   ctx.fill();
   ctx.restore();
 
-  // 3. Plastron (Warm Ivory Underbelly Shell)
+  // 3. Plastron
   ctx.fillStyle = '#fef08a';
   ctx.beginPath();
   ctx.moveTo(14, 3);
@@ -1707,8 +2269,20 @@ export function drawTurtle(
   ctx.closePath();
   ctx.fill();
 
-  // 4. Carapace (Arched Emerald Geometric Shell)
-  ctx.fillStyle = '#15803d';
+  // 4. Carapace (3D domed emerald shell)
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -18,
+    0,
+    4,
+    [
+      [0, '#14532d'],
+      [0.5, '#15803d'],
+      [1, '#3f6212'],
+    ],
+    '#15803d'
+  );
   ctx.beginPath();
   ctx.moveTo(15, 2);
   ctx.quadraticCurveTo(6, -18, -6, -18);
@@ -1717,11 +2291,10 @@ export function drawTurtle(
   ctx.closePath();
   ctx.fill();
 
-  // Carapace Scutes (Beautiful Geometrical Plates with Gold Outlines)
+  // Carapace Scutes
   ctx.strokeStyle = '#ca8a04';
   ctx.lineWidth = 1.2;
 
-  // Central Scute 1
   ctx.fillStyle = '#166534';
   ctx.beginPath();
   ctx.moveTo(9, -2);
@@ -1732,7 +2305,6 @@ export function drawTurtle(
   ctx.fill();
   ctx.stroke();
 
-  // Central Scute 2
   ctx.fillStyle = '#14532d';
   ctx.beginPath();
   ctx.moveTo(-2, -2);
@@ -1743,7 +2315,6 @@ export function drawTurtle(
   ctx.fill();
   ctx.stroke();
 
-  // Front Marginal Scute
   ctx.fillStyle = '#15803d';
   ctx.beginPath();
   ctx.moveTo(14, 1);
@@ -1754,7 +2325,6 @@ export function drawTurtle(
   ctx.fill();
   ctx.stroke();
 
-  // Rear Marginal Scute
   ctx.fillStyle = '#15803d';
   ctx.beginPath();
   ctx.moveTo(-10, -2);
@@ -1762,6 +2332,15 @@ export function drawTurtle(
   ctx.quadraticCurveTo(-18, -8, -19, 1);
   ctx.closePath();
   ctx.fill();
+  ctx.stroke();
+
+  // Shell rim highlight
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(13, -1);
+  ctx.quadraticCurveTo(5, -17.5, -6, -17.5);
+  ctx.quadraticCurveTo(-15, -14, -18, -4);
   ctx.stroke();
 
   // 5. Short Pointed Tail
@@ -1782,18 +2361,29 @@ export function drawTurtle(
   ctx.closePath();
   ctx.fill();
 
-  // 7. Reptilian Head & Neck (Emerging forward at +X)
-  ctx.fillStyle = '#166534';
+  // 7. Reptilian Head & Neck
+  ctx.fillStyle = linearGrad(
+    ctx,
+    13,
+    -4,
+    31,
+    2,
+    [
+      [0, '#166534'],
+      [1, '#4d7c0f'],
+    ],
+    '#166534'
+  );
   ctx.beginPath();
   ctx.moveTo(13, -1);
   ctx.quadraticCurveTo(18, -4, 25, -4);
-  ctx.quadraticCurveTo(31, -3, 31, 0); // Beak tip
+  ctx.quadraticCurveTo(31, -3, 31, 0);
   ctx.quadraticCurveTo(28, 3, 20, 2);
   ctx.lineTo(13, 2);
   ctx.closePath();
   ctx.fill();
 
-  // Sea Turtle Eye (Golden amber ring with gleaming pupil)
+  // Sea Turtle Eye
   ctx.fillStyle = '#ca8a04';
   ctx.beginPath();
   ctx.arc(24, -2, 2.2, 0, Math.PI * 2);
@@ -1807,11 +2397,22 @@ export function drawTurtle(
   ctx.arc(24.7, -2.4, 0.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // 8. Main Front Wing-Flipper (Near side, energetic rowing stroke!)
+  // 8. Main Front Wing-Flipper
   ctx.save();
   ctx.translate(11, 3);
   ctx.rotate(flipperAngle);
-  ctx.fillStyle = '#15803d';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    0,
+    8,
+    24,
+    [
+      [0, '#166534'],
+      [1, '#3f6212'],
+    ],
+    '#15803d'
+  );
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.quadraticCurveTo(10, 14, 8, 24);
@@ -1820,7 +2421,6 @@ export function drawTurtle(
   ctx.closePath();
   ctx.fill();
 
-  // Flipper scale highlights
   ctx.fillStyle = '#ca8a04';
   ctx.beginPath();
   ctx.arc(3, 10, 1.2, 0, Math.PI * 2);
@@ -1841,7 +2441,9 @@ export function drawFishNametag(
   streakInfo?: { streak: number; rank: number }
 ): void {
   ctx.save();
-  ctx.translate(fish.x, fish.y - fish.size * 0.8 - (isHovered ? 20 : 12));
+  const z = typeof fish.z === 'number' ? fish.z : 0.78;
+  const visualSize = fish.size * (0.62 + z * 0.44);
+  ctx.translate(fish.x, fish.y - visualSize * 0.8 - (isHovered ? 20 : 12));
 
   const stagePrefix = fish.stage === 'baby' ? '[Bayi] ' : fish.stage === 'juvenile' ? '[Remaja] ' : '';
   const streakSuffix =
@@ -1987,7 +2589,12 @@ export function getFishOrientation(vx: number, vy: number): {
  * vertical bars, a swept dorsal sail, long thin fins, a big lunate tail, and a
  * long spear bill that tapers to a sharp point. Faces +X.
  */
-export function drawMarlin(ctx: CanvasRenderingContext2D, fish: FishParticle, tailWag: number): void {
+export function drawMarlin(
+  ctx: CanvasRenderingContext2D,
+  fish: FishParticle,
+  tailWag: number,
+  rimColor: string = 'rgba(155, 245, 240, 0.45)'
+): void {
   ctx.save();
   ctx.scale(fish.size / 44, fish.size / 44);
 
@@ -1995,7 +2602,18 @@ export function drawMarlin(ctx: CanvasRenderingContext2D, fish: FishParticle, ta
   const SILVER = '#d9e6f0';
 
   // --- Fins first (roots pushed into body, all swept toward the tail) ---
-  ctx.fillStyle = NAVY;
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -6,
+    -10,
+    -28,
+    [
+      [0, NAVY],
+      [1, 'rgba(59, 130, 246, 0.48)'],
+    ],
+    NAVY
+  );
   // pectoral
   ctx.beginPath();
   ctx.moveTo(20, 4);
@@ -2003,14 +2621,14 @@ export function drawMarlin(ctx: CanvasRenderingContext2D, fish: FishParticle, ta
   ctx.quadraticCurveTo(10, 8, 18, 5);
   ctx.closePath();
   ctx.fill();
-  // pelvic (long thin ribbon near throat)
+  // pelvic
   ctx.beginPath();
   ctx.moveTo(22, 6);
   ctx.quadraticCurveTo(16, 20, 6, 24);
   ctx.quadraticCurveTo(18, 10, 19, 6);
   ctx.closePath();
   ctx.fill();
-  // anal (rear-bottom)
+  // anal
   ctx.beginPath();
   ctx.moveTo(-22, 7);
   ctx.quadraticCurveTo(-30, 15, -36, 12);
@@ -2018,7 +2636,7 @@ export function drawMarlin(ctx: CanvasRenderingContext2D, fish: FishParticle, ta
   ctx.closePath();
   ctx.fill();
 
-  // Dorsal sail: tall over the shoulder, sweeping down and back along the spine.
+  // Dorsal sail
   ctx.beginPath();
   ctx.moveTo(18, -7);
   ctx.quadraticCurveTo(16, -30, 6, -30);
@@ -2038,52 +2656,72 @@ export function drawMarlin(ctx: CanvasRenderingContext2D, fish: FishParticle, ta
     ctx.stroke();
   }
 
-  // Tail: big lunate crescent, attached at the tail base.
+  // Tail: big lunate crescent with S-curve flex
   ctx.save();
   ctx.translate(-36, 0);
   ctx.rotate(tailWag);
-  ctx.fillStyle = NAVY;
+  const tFlex = tailWag * 6;
+  ctx.fillStyle = linearGrad(
+    ctx,
+    4,
+    0,
+    -10,
+    0,
+    [
+      [0, NAVY],
+      [1, '#0f274d'],
+    ],
+    NAVY
+  );
   ctx.beginPath();
   ctx.moveTo(6, 0);
-  ctx.lineTo(-10, -20);
-  ctx.quadraticCurveTo(-2, -6, -6, 0);
-  ctx.quadraticCurveTo(-2, 6, -10, 20);
+  ctx.lineTo(-10, -20 + tFlex);
+  ctx.quadraticCurveTo(-2, -6 + tFlex * 0.3, -6, tFlex * 0.2);
+  ctx.quadraticCurveTo(-2, 6 + tFlex * 0.3, -10, 20 + tFlex);
   ctx.quadraticCurveTo(0, 4, 6, 0);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = 'rgba(150, 60, 60, 0.5)';
   ctx.beginPath();
-  ctx.moveTo(-10, -20);
-  ctx.lineTo(-6, -13);
-  ctx.lineTo(-8, -19);
+  ctx.moveTo(-10, -20 + tFlex);
+  ctx.lineTo(-6, -13 + tFlex * 0.65);
+  ctx.lineTo(-8, -19 + tFlex);
   ctx.closePath();
   ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(-10, 20);
-  ctx.lineTo(-6, 13);
-  ctx.lineTo(-8, 19);
+  ctx.moveTo(-10, 20 + tFlex);
+  ctx.lineTo(-6, 13 + tFlex * 0.65);
+  ctx.lineTo(-8, 19 + tFlex);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
 
-  // Body: navy back fading to a gold band then silver belly. Drawn over fin roots.
+  // Body
   ctx.beginPath();
-  ctx.moveTo(40, -2); // pointed head tip (bill grows from here)
+  ctx.moveTo(40, -2);
   ctx.quadraticCurveTo(26, -11, -2, -11);
   ctx.quadraticCurveTo(-24, -9, -36, 0);
   ctx.quadraticCurveTo(-24, 9, -2, 11);
   ctx.quadraticCurveTo(24, 10, 40, 2);
   ctx.closePath();
-  const bodyGrad = ctx.createLinearGradient(0, -11, 0, 11);
-  bodyGrad.addColorStop(0, NAVY);
-  bodyGrad.addColorStop(0.42, '#2f5fa0');
-  bodyGrad.addColorStop(0.52, '#c9962f');
-  bodyGrad.addColorStop(0.6, SILVER);
-  bodyGrad.addColorStop(1, '#f0f6fb');
-  ctx.fillStyle = bodyGrad;
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -11,
+    0,
+    11,
+    [
+      [0, NAVY],
+      [0.42, '#2f5fa0'],
+      [0.52, '#c9962f'],
+      [0.6, SILVER],
+      [1, '#f0f6fb'],
+    ],
+    NAVY
+  );
   ctx.fill();
 
-  // Vertical light-blue bars, clipped to the body.
+  // Vertical light-blue bars, clipped to the body
   ctx.save();
   ctx.clip();
   ctx.strokeStyle = 'rgba(120, 180, 235, 0.75)';
@@ -2097,7 +2735,16 @@ export function drawMarlin(ctx: CanvasRenderingContext2D, fish: FishParticle, ta
   }
   ctx.restore();
 
-  // Gill line + eye.
+  // Dorsal theme rim highlight
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  ctx.moveTo(36, -3);
+  ctx.quadraticCurveTo(24, -10.5, -2, -10.5);
+  ctx.quadraticCurveTo(-20, -9, -34, -1);
+  ctx.stroke();
+
+  // Gill line + eye
   ctx.strokeStyle = 'rgba(20, 40, 70, 0.5)';
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -2113,11 +2760,19 @@ export function drawMarlin(ctx: CanvasRenderingContext2D, fish: FishParticle, ta
   ctx.arc(29.6, -3.6, 0.6, 0, Math.PI * 2);
   ctx.fill();
 
-  // Bill: long spear tapering to a single sharp point, drawn last (clean).
-  const billGrad = ctx.createLinearGradient(40, 0, 86, 0);
-  billGrad.addColorStop(0, '#3a5f92');
-  billGrad.addColorStop(1, '#9fb8d4');
-  ctx.fillStyle = billGrad;
+  // Bill
+  ctx.fillStyle = linearGrad(
+    ctx,
+    40,
+    0,
+    86,
+    0,
+    [
+      [0, '#3a5f92'],
+      [1, '#9fb8d4'],
+    ],
+    '#3a5f92'
+  );
   ctx.beginPath();
   ctx.moveTo(38, -2.4);
   ctx.lineTo(86, 0.4);
@@ -2135,38 +2790,80 @@ export function drawMarlin(ctx: CanvasRenderingContext2D, fish: FishParticle, ta
 }
 
 /** Anglerfish — dark round body, glowing lure, big toothy jaw. */
-export function drawAnglerfish(ctx: CanvasRenderingContext2D, fish: FishParticle, tailWag: number): void {
+export function drawAnglerfish(
+  ctx: CanvasRenderingContext2D,
+  fish: FishParticle,
+  tailWag: number,
+  rimColor: string = 'rgba(155, 245, 240, 0.35)'
+): void {
   ctx.save();
   ctx.scale(fish.size / 40, fish.size / 40);
   const pulse = 0.6 + 0.4 * Math.sin(fish.tailPhase * 2);
+  const lureX = 26 + Math.sin(fish.tailPhase * 1.4) * 2.4;
+  const lureY = -20 + Math.cos(fish.tailPhase * 1.4) * 2;
 
-  ctx.strokeStyle = '#20303a';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.moveTo(-2, -14);
-  ctx.quadraticCurveTo(18, -34, 26, -20);
+  ctx.quadraticCurveTo(18, -34, lureX, lureY);
   ctx.stroke();
 
-  const glow = ctx.createRadialGradient(26, -20, 0, 26, -20, 14 * pulse);
-  glow.addColorStop(0, 'rgba(150, 230, 255, ' + 0.6 * pulse + ')');
-  glow.addColorStop(1, 'rgba(150, 230, 255, 0)');
-  ctx.fillStyle = glow;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = radialGrad(
+    ctx,
+    lureX,
+    lureY,
+    0,
+    lureX,
+    lureY,
+    Math.max(1, 16 * pulse),
+    [
+      [0, `rgba(165, 243, 252, ${0.85 * pulse})`],
+      [0.45, `rgba(56, 189, 248, ${0.42 * pulse})`],
+      [1, 'rgba(56, 189, 248, 0)'],
+    ],
+    'rgba(150, 230, 255, 0.5)'
+  );
   ctx.beginPath();
-  ctx.arc(26, -20, 14 * pulse, 0, Math.PI * 2);
+  ctx.arc(lureX, lureY, Math.max(1, 16 * pulse), 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#bfefff';
+  ctx.restore();
+
+  ctx.fillStyle = '#e0f7ff';
   ctx.beginPath();
-  ctx.arc(26, -20, 3, 0, Math.PI * 2);
+  ctx.arc(lureX, lureY, 2.8, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#241f2e';
+  ctx.fillStyle = radialGrad(
+    ctx,
+    4,
+    -3,
+    2,
+    -2,
+    2,
+    26,
+    [
+      [0, '#3f3b52'],
+      [0.65, '#241f2e'],
+      [1, '#09090b'],
+    ],
+    '#241f2e'
+  );
   ctx.beginPath();
   ctx.ellipse(-2, 2, 26, 20, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#332b40';
+  ctx.fillStyle = 'rgba(51, 43, 64, 0.6)';
   ctx.beginPath();
   ctx.ellipse(2, 4, 20, 15, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.arc(-2, 2, 21, -Math.PI * 0.78, -Math.PI * 0.18);
+  ctx.stroke();
 
   ctx.fillStyle = '#0a0710';
   ctx.beginPath();
@@ -2201,11 +2898,15 @@ export function drawAnglerfish(ctx: CanvasRenderingContext2D, fish: FishParticle
   ctx.beginPath();
   ctx.arc(14, -6, 1, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(13.4, -6.6, 0.5, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.save();
   ctx.translate(-26, 2);
   ctx.rotate(tailWag);
-  ctx.fillStyle = '#241f2e';
+  ctx.fillStyle = 'rgba(36, 31, 46, 0.78)';
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(-12, -10);
@@ -2219,31 +2920,69 @@ export function drawAnglerfish(ctx: CanvasRenderingContext2D, fish: FishParticle
 }
 
 /** Lanternfish — small, big-eyed, photophore dots along the belly. */
-export function drawLanternfish(ctx: CanvasRenderingContext2D, fish: FishParticle, tailWag: number): void {
+export function drawLanternfish(
+  ctx: CanvasRenderingContext2D,
+  fish: FishParticle,
+  tailWag: number,
+  rimColor: string = 'rgba(155, 245, 240, 0.35)'
+): void {
   ctx.save();
   ctx.scale(fish.size / 22, fish.size / 22);
 
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 5; i++) {
     const px = 6 - i * 4;
-    const g = ctx.createRadialGradient(px, 9, 0, px, 9, 6 * (0.6 + 0.4 * Math.sin(fish.tailPhase + i)));
-    g.addColorStop(0, 'rgba(120, 220, 180, 0.6)');
-    g.addColorStop(1, 'rgba(120, 220, 180, 0)');
-    ctx.fillStyle = g;
+    const r = Math.max(1, 6 * (0.6 + 0.4 * Math.sin(fish.tailPhase + i)));
+    ctx.fillStyle = radialGrad(
+      ctx,
+      px,
+      9,
+      0,
+      px,
+      9,
+      r,
+      [
+        [0, 'rgba(165, 243, 252, 0.72)'],
+        [1, 'rgba(120, 220, 180, 0)'],
+      ],
+      'rgba(120, 220, 180, 0.5)'
+    );
     ctx.beginPath();
     ctx.arc(px, 9, 6, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
 
-  ctx.fillStyle = '#2b3a44';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -10,
+    0,
+    10,
+    [
+      [0, '#1e1b4b'],
+      [0.55, '#312e81'],
+      [1, '#1e293b'],
+    ],
+    '#2b3a44'
+  );
   ctx.beginPath();
   ctx.ellipse(0, 0, 22, 10, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#3d5560';
+  ctx.fillStyle = 'rgba(99, 102, 241, 0.25)';
   ctx.beginPath();
   ctx.ellipse(2, -1, 17, 7, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#22303a';
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 0.75;
+  ctx.beginPath();
+  ctx.moveTo(18, -4);
+  ctx.quadraticCurveTo(0, -9.5, -18, -4);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(129, 140, 248, 0.36)';
   ctx.beginPath();
   ctx.moveTo(2, -8);
   ctx.lineTo(-6, -15);
@@ -2259,6 +2998,10 @@ export function drawLanternfish(ctx: CanvasRenderingContext2D, fish: FishParticl
   ctx.beginPath();
   ctx.arc(15, -2, 1.6, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(14.3, -2.7, 0.7, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.fillStyle = '#aef4d0';
   for (let i = 0; i < 5; i++) {
@@ -2270,7 +3013,7 @@ export function drawLanternfish(ctx: CanvasRenderingContext2D, fish: FishParticl
   ctx.save();
   ctx.translate(-22, 0);
   ctx.rotate(tailWag);
-  ctx.fillStyle = '#2b3a44';
+  ctx.fillStyle = 'rgba(129, 140, 248, 0.42)';
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(-10, -8);
@@ -2284,27 +3027,57 @@ export function drawLanternfish(ctx: CanvasRenderingContext2D, fish: FishParticl
 }
 
 /** Viperfish — slender, huge fangs, lure and belly photophores. */
-export function drawViperfish(ctx: CanvasRenderingContext2D, fish: FishParticle, tailWag: number): void {
+export function drawViperfish(
+  ctx: CanvasRenderingContext2D,
+  fish: FishParticle,
+  tailWag: number,
+  rimColor: string = 'rgba(155, 245, 240, 0.35)'
+): void {
   ctx.save();
   ctx.scale(fish.size / 36, fish.size / 36);
   const pulse = 0.6 + 0.4 * Math.sin(fish.tailPhase * 2);
 
-  const glow = ctx.createRadialGradient(-6, -24, 0, -6, -24, 16 * pulse);
-  glow.addColorStop(0, 'rgba(150, 230, 255, ' + 0.5 * pulse + ')');
-  glow.addColorStop(1, 'rgba(150, 230, 255, 0)');
-  ctx.fillStyle = glow;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = radialGrad(
+    ctx,
+    -6,
+    -24,
+    0,
+    -6,
+    -24,
+    Math.max(1, 16 * pulse),
+    [
+      [0, `rgba(165, 243, 252, ${0.75 * pulse})`],
+      [1, 'rgba(150, 230, 255, 0)'],
+    ],
+    'rgba(150, 230, 255, 0.5)'
+  );
   ctx.beginPath();
-  ctx.arc(-6, -24, 16 * pulse, 0, Math.PI * 2);
+  ctx.arc(-6, -24, Math.max(1, 16 * pulse), 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 
-  ctx.strokeStyle = '#25303a';
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(-2, -8);
   ctx.lineTo(-6, -24);
   ctx.stroke();
 
-  ctx.fillStyle = '#1d2933';
+  ctx.fillStyle = linearGrad(
+    ctx,
+    0,
+    -11,
+    0,
+    8,
+    [
+      [0, '#334155'],
+      [0.5, '#0f172a'],
+      [1, '#1e293b'],
+    ],
+    '#1d2933'
+  );
   ctx.beginPath();
   ctx.moveTo(30, -2);
   ctx.quadraticCurveTo(6, -12, -26, -6);
@@ -2313,10 +3086,17 @@ export function drawViperfish(ctx: CanvasRenderingContext2D, fish: FishParticle,
   ctx.quadraticCurveTo(24, 3, 30, -2);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#31424f';
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
   ctx.beginPath();
   ctx.ellipse(-2, 0, 20, 6, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 0.75;
+  ctx.beginPath();
+  ctx.moveTo(26, -3);
+  ctx.quadraticCurveTo(6, -11.5, -24, -6);
+  ctx.stroke();
 
   ctx.fillStyle = '#0a1016';
   ctx.beginPath();
@@ -2336,12 +3116,15 @@ export function drawViperfish(ctx: CanvasRenderingContext2D, fish: FishParticle,
     ctx.fill();
   }
 
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = '#9fe8ff';
   for (let i = 0; i < 4; i++) {
     ctx.beginPath();
-    ctx.arc(0 - i * 8, 6, 1.2, 0, Math.PI * 2);
+    ctx.arc(0 - i * 8, 6, 1.3, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
 
   ctx.fillStyle = '#cfefff';
   ctx.beginPath();
@@ -2355,7 +3138,7 @@ export function drawViperfish(ctx: CanvasRenderingContext2D, fish: FishParticle,
   ctx.save();
   ctx.translate(-36, 0);
   ctx.rotate(tailWag);
-  ctx.fillStyle = '#1d2933';
+  ctx.fillStyle = 'rgba(29, 41, 51, 0.78)';
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(-14, -11);
@@ -2389,7 +3172,7 @@ function eelSegments(
 function eelRibbon(
   ctx: CanvasRenderingContext2D,
   pts: Array<[number, number, number]>,
-  fill: string
+  fill: CanvasGradient | string
 ): void {
   ctx.fillStyle = fill;
   ctx.beginPath();
@@ -2406,8 +3189,28 @@ export function drawMoray(ctx: CanvasRenderingContext2D, fish: FishParticle, _ta
   ctx.scale(fish.size / 40, fish.size / 40);
   const pts = eelSegments(fish.tailPhase, 10, 22, 88, 6);
 
-  eelRibbon(ctx, pts.map(([x, y, t]) => [x, y - t - 2, 1.4] as [number, number, number]), '#2f5a4a');
-  eelRibbon(ctx, pts, '#3a6b52');
+  eelRibbon(
+    ctx,
+    pts.map(([x, y, t]) => [x, y - t - 2, 1.4] as [number, number, number]),
+    'rgba(132, 204, 22, 0.45)'
+  );
+  eelRibbon(
+    ctx,
+    pts,
+    linearGrad(
+      ctx,
+      0,
+      -10,
+      0,
+      10,
+      [
+        [0, '#4d7c0f'],
+        [0.55, '#3a6b52'],
+        [1, '#1a2e05'],
+      ],
+      '#3a6b52'
+    )
+  );
   eelRibbon(ctx, pts.map(([x, y, t]) => [x, y + t * 0.4, t * 0.4] as [number, number, number]), '#bfe6c8');
 
   ctx.fillStyle = 'rgba(20, 40, 30, 0.5)';
@@ -2439,9 +3242,13 @@ export function drawMoray(ctx: CanvasRenderingContext2D, fish: FishParticle, _ta
     ctx.closePath();
     ctx.fill();
   }
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath();
+  ctx.arc(h[0] + 7, h[1] - 3, 1.7, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = '#0c1a12';
   ctx.beginPath();
-  ctx.arc(h[0] + 7, h[1] - 3, 1.6, 0, Math.PI * 2);
+  ctx.arc(h[0] + 7.2, h[1] - 3, 0.9, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -2454,23 +3261,54 @@ export function drawElectricEel(ctx: CanvasRenderingContext2D, fish: FishParticl
   const pts = eelSegments(fish.tailPhase, 9, 22, 92, 5.5);
   const flick = 0.6 + 0.4 * Math.abs(Math.sin(fish.tailPhase * 4));
 
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
   for (let i = 3; i < pts.length - 2; i += 4) {
     const p = pts[i];
-    const r = 12 * flick * (0.6 + 0.4 * Math.sin(fish.tailPhase * 8 + i));
-    const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], Math.max(0.1, r));
-    g.addColorStop(0, 'rgba(90, 180, 255, ' + 0.45 * flick + ')');
-    g.addColorStop(1, 'rgba(90, 180, 255, 0)');
-    ctx.fillStyle = g;
+    const r = Math.max(0.1, 12 * flick * (0.6 + 0.4 * Math.sin(fish.tailPhase * 8 + i)));
+    ctx.fillStyle = radialGrad(
+      ctx,
+      p[0],
+      p[1],
+      0,
+      p[0],
+      p[1],
+      r,
+      [
+        [0, `rgba(125, 211, 252, ${0.52 * flick})`],
+        [1, 'rgba(90, 180, 255, 0)'],
+      ],
+      'rgba(90, 180, 255, 0.4)'
+    );
     ctx.beginPath();
-    ctx.arc(p[0], p[1], Math.max(0.1, r), 0, Math.PI * 2);
+    ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
 
-  eelRibbon(ctx, pts, '#3a4a52');
+  eelRibbon(
+    ctx,
+    pts,
+    linearGrad(
+      ctx,
+      0,
+      -8,
+      0,
+      8,
+      [
+        [0, '#334155'],
+        [0.6, '#1e293b'],
+        [1, '#3a4a52'],
+      ],
+      '#3a4a52'
+    )
+  );
   eelRibbon(ctx, pts.map(([x, y, t]) => [x, y + t * 0.45, t * 0.5] as [number, number, number]), '#e8c65a');
 
-  ctx.strokeStyle = 'rgba(150, 220, 255, ' + 0.6 * flick + ')';
-  ctx.lineWidth = 1;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = `rgba(150, 220, 255, ${0.72 * flick})`;
+  ctx.lineWidth = 1.1;
   for (let s = 0; s < 3; s++) {
     const p = pts[4 + s * 6];
     if (!p) continue;
@@ -2485,6 +3323,7 @@ export function drawElectricEel(ctx: CanvasRenderingContext2D, fish: FishParticl
     }
     ctx.stroke();
   }
+  ctx.restore();
 
   const h = pts[0];
   ctx.fillStyle = '#3a4a52';
@@ -2501,9 +3340,13 @@ export function drawElectricEel(ctx: CanvasRenderingContext2D, fish: FishParticl
   ctx.moveTo(h[0] + 12, h[1] + 2);
   ctx.lineTo(h[0] + 5, h[1] + 4);
   ctx.stroke();
+  ctx.fillStyle = '#96e6ff';
+  ctx.beginPath();
+  ctx.arc(h[0] + 6, h[1] - 2, 1.7, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = '#0c1a20';
   ctx.beginPath();
-  ctx.arc(h[0] + 6, h[1] - 2, 1.6, 0, Math.PI * 2);
+  ctx.arc(h[0] + 6.2, h[1] - 2, 0.9, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();

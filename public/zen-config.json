@@ -9,15 +9,28 @@
     "showFlora": true,
     "showNametags": true,
     "enableLifeCycle": true,
-    "fishDensity": 7,
+    "dummyLegendary": true,
+    "fishDensity": 19,
     "activeSpecies": [
       "mascot",
-      "mantaRay",
-      "dolphin",
-      "whale",
+      "neonTetra",
+      "cherryShrimp",
+      "angelfish",
+      "rasbora",
+      "guppy",
       "shark",
+      "whale",
+      "dolphin",
+      "mantaRay",
+      "pufferfish",
       "orca",
-      "turtle"
+      "turtle",
+      "marlin",
+      "anglerfish",
+      "lanternfish",
+      "viperfish",
+      "moray",
+      "electricEel"
     ]
   },
   "telemetry": {

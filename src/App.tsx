@@ -51,6 +51,7 @@ export default function App() {
           activeSpecies: (cfg.defaults.activeSpecies as FishSpeciesType[]) ?? prev.activeSpecies,
           showNametags: cfg.defaults.showNametags ?? prev.showNametags,
           enableLifeCycle: cfg.defaults.enableLifeCycle ?? prev.enableLifeCycle,
+          dummyLegendary: cfg.defaults.dummyLegendary ?? prev.dummyLegendary,
         }));
       }
     });
@@ -79,6 +80,7 @@ export default function App() {
     activeSpecies: ZEN_CONFIG.defaults.activeSpecies,
     showNametags: ZEN_CONFIG.defaults.showNametags,
     enableLifeCycle: ZEN_CONFIG.defaults.enableLifeCycle,
+    dummyLegendary: ZEN_CONFIG.defaults.dummyLegendary,
     totalRegenerations: 0,
   });
 

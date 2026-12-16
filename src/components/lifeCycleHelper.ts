@@ -2,14 +2,13 @@ import { FishParticle, FishLifeStage, FishSpeciesType } from '../types';
 import { getFishName } from '../data/fishCatalog';
 
 /**
- * Returns the visual scale factor for a given life cycle stage.
+ * Returns the visual scale factor for a fish stage.
+ * Fish growth scaling is disabled, so baby/juvenile stages stay at full adult size.
  */
 export function getFishStageScale(stage: FishLifeStage): number {
   switch (stage) {
     case 'baby':
-      return 0.45;
     case 'juvenile':
-      return 0.75;
     case 'adult':
       return 1.05;
     case 'elderly':
@@ -111,6 +110,18 @@ export function spawnBabyFish(
         return { color: '#1e293b', secondaryColor: '#cbd5e1' };
       case 'pufferfish':
         return { color: '#f59e0b', secondaryColor: '#fef08a' };
+      case 'marlin':
+        return { color: '#2f6591', secondaryColor: '#bfe0f2' };
+      case 'anglerfish':
+        return { color: '#241f2e', secondaryColor: '#332b40' };
+      case 'lanternfish':
+        return { color: '#2b3a44', secondaryColor: '#3d5560' };
+      case 'viperfish':
+        return { color: '#1d2933', secondaryColor: '#31424f' };
+      case 'moray':
+        return { color: '#3a6b52', secondaryColor: '#bfe6c8' };
+      case 'electricEel':
+        return { color: '#3a4a52', secondaryColor: '#e8c65a' };
       case 'neonTetra':
       default:
         return { color: '#00f7ff', secondaryColor: '#ff2b4f' };
@@ -118,6 +129,7 @@ export function spawnBabyFish(
   };
 
   const colors = getSpeciesColor(species);
+  const z = species === 'cherryShrimp' ? 0.88 : 0.48 + Math.random() * 0.52;
 
   return {
     id: Date.now() + Math.floor(Math.random() * 1000),
@@ -134,6 +146,7 @@ export function spawnBabyFish(
     angle: 0,
     tailPhase: Math.random() * Math.PI * 2,
     tailSpeed: 0.28,
+    z,
     hunger: 45,
     eatenCount: 0,
     stage: 'baby',
@@ -175,9 +188,8 @@ export function updateFishLifeCycle(
   fish.hunger = Math.min(100, (fish.hunger || 0) + dt * 0.85);
 
   if (options?.enableLifeCycle) {
-    // Mascot is an immortal emblem, and communal fish (sourced from Supabase) are
-    // authoritative records that must never be reborn with a local catalog name.
-    if (fish.type !== 'mascot' && !fish.isCommunal) {
+    // Mascot, communal fish (Supabase), and legendary fish never age out or reborn.
+    if (fish.type !== 'mascot' && !fish.isCommunal && !fish.isLegendary) {
       // Natural maturation over time even without kuaci (Fix Bug 6)
       if (fish.stage === 'baby' && fish.ageSec > 90) {
         fish.stage = 'juvenile';

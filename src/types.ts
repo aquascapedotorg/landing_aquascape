@@ -30,6 +30,7 @@ export interface AquascapeSettings {
   showNametags?: boolean;
   enableLifeCycle?: boolean;
   totalRegenerations?: number;
+  dummyLegendary?: boolean;
 }
 
 export type FishSpeciesType =
@@ -70,6 +71,7 @@ export interface FishParticle {
   angle: number;
   tailPhase: number;
   tailSpeed: number;
+  z?: number;
   targetX?: number;
   targetY?: number;
   hunger?: number;

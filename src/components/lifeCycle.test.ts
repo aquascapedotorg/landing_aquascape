@@ -9,9 +9,9 @@ import {
 import { FishParticle } from '../types';
 
 describe('Fish Life Cycle & Regeneration System (TDD)', () => {
-  it('should return appropriate scale multiplier for each growth stage', () => {
-    expect(getFishStageScale('baby')).toBeCloseTo(0.45);
-    expect(getFishStageScale('juvenile')).toBeCloseTo(0.75);
+  it('should return full adult scale multiplier for baby, juvenile, and adult stages (no size shrinkage)', () => {
+    expect(getFishStageScale('baby')).toBeCloseTo(1.05);
+    expect(getFishStageScale('juvenile')).toBeCloseTo(1.05);
     expect(getFishStageScale('adult')).toBeCloseTo(1.05);
     expect(getFishStageScale('elderly')).toBeCloseTo(1.0);
     expect(getFishStageScale('fading')).toBeLessThanOrEqual(1.0);
@@ -60,7 +60,7 @@ describe('Fish Life Cycle & Regeneration System (TDD)', () => {
     expect(feedFinal.grew).toBe(true);
   });
 
-  it('should spawn a baby fish with baby stage, small size, and valid name', () => {
+  it('should spawn a baby fish at full size without growth shrinkage and with valid name and depth z', () => {
     const usedNames = new Set<string>();
     const baby = spawnBabyFish(800, 500, 'neonTetra', usedNames);
 
@@ -68,17 +68,21 @@ describe('Fish Life Cycle & Regeneration System (TDD)', () => {
     expect(baby.ageSec).toBe(0);
     expect(baby.eatenCount).toBe(0);
     expect(baby.name).toBeTruthy();
-    expect(baby.size).toBeLessThanOrEqual(baby.baseSize * 0.6);
+    expect(baby.size).toBeCloseTo(baby.baseSize * 1.05);
+    expect(baby.z).toBeGreaterThanOrEqual(0.48);
+    expect(baby.z).toBeLessThanOrEqual(1.0);
 
     const babyOrca = spawnBabyFish(800, 500, 'orca', usedNames);
     expect(babyOrca.type).toBe('orca');
     expect(babyOrca.stage).toBe('baby');
     expect(babyOrca.baseSize).toBe(78);
+    expect(babyOrca.size).toBeCloseTo(78 * 1.05);
 
     const babyTurtle = spawnBabyFish(800, 500, 'turtle', usedNames);
     expect(babyTurtle.type).toBe('turtle');
     expect(babyTurtle.stage).toBe('baby');
     expect(babyTurtle.baseSize).toBe(44);
+    expect(babyTurtle.size).toBeCloseTo(44 * 1.05);
   });
 
   it('should return clean hunger status text without any emojis', () => {
