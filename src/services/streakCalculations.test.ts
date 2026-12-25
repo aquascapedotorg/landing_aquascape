@@ -6,6 +6,7 @@ import {
   AttendanceRow,
   KuaciRow,
 } from './streakCalculations';
+import holidaysText from '../../public/holidays.txt?raw';
 
 const A = (name: string, d: string, created?: string): AttendanceRow => ({
   name,
@@ -189,5 +190,17 @@ describe('computeLeaderboard: today not yet attended', () => {
     const kuaci = [K('Budi', '2026-02-16', 5), K('Budi', '2026-02-17', 7)];
     const [row] = computeLeaderboard(att, kuaci, '2026-02-18', NO_HOLIDAYS);
     expect(row.kuaciInStreak).toBe(12);
+  });
+});
+
+describe('public/holidays.txt', () => {
+  const holidays = new Set(holidaysText.match(/\d{4}-\d{2}-\d{2}/g) ?? []);
+
+  it('keeps the streak across the 1 January 2027 holiday', () => {
+    // 2026-12-31 Thu, 2027-01-01 Fri (New Year), 2027-01-04 Mon (2/3 Jan = Sat/Sun)
+    const att = [A('Budi', '2026-12-31'), A('Budi', '2027-01-04')];
+    const [row] = computeLeaderboard(att, [], '2027-01-04', holidays);
+    expect(row.currentStreak).toBe(2);
+    expect(row.bestStreak).toBe(2);
   });
 });
