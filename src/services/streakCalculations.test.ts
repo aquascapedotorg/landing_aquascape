@@ -203,4 +203,11 @@ describe('public/holidays.txt', () => {
     expect(row.currentStreak).toBe(2);
     expect(row.bestStreak).toBe(2);
   });
+
+  it('keeps the streak across the 15-17 December 2026 attendance data outage', () => {
+    // 2026-12-14 Mon, 15-17 Dec Tue-Thu (no reliable data), 2026-12-18 Fri
+    const att = [A('Budi', '2026-12-14'), A('Budi', '2026-12-18')];
+    const [row] = computeLeaderboard(att, [], '2026-12-18', holidays);
+    expect(row.currentStreak).toBe(2);
+  });
 });

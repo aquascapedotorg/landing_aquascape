@@ -65,6 +65,7 @@ Organisasi GitHub **AQUASCAPE** mengelola repositori publik (open-source) dan in
 - **Streak, Kuaci & Papan Peringkat**
   - Streak kehadiran per peserta dihitung dari riwayat kehadiran; **weekend & hari libur nasional** ([`public/holidays.txt`](public/holidays.txt)) menjembatani streak tanpa memutus.
   - Sumber tanggal 2027 (18 libur nasional + 8 cuti bersama): [SKB 3 Menteri No. 1205, 3, dan 2 Tahun 2026](https://www.kemenkopmk.go.id/sites/default/files/pengumuman/2026-09/SKB%20Libur%20Nasional%20dan%20Cuti%20Bersama%20Tahun%202027.pdf), ditetapkan 15 September 2026.
+  - Tanggal 15, 16, dan 17 Desember 2026 di berkas yang sama bukan hari libur, melainkan hari gangguan data absensi (15-16 kosong, 17 hanya terisi sebagian) yang dilewati agar streak tidak putus.
   - Akumulasi kuaci harian per ikan dan snapshot streak disimpan di Supabase.
   - Panel papan peringkat (Zen mode) menampilkan ikon spesies tiap peserta; klik/hover sebuah baris menyorot ikannya di kanvas.
 
