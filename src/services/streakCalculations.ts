@@ -21,6 +21,7 @@ export interface LeaderboardEntry {
   kuaciInStreak: number;
   firstSeen: string; // MIN(created_at) or '' when unknown
   species: FishSpeciesType; // from the latest-created_at attendance row
+  lastEntryDate: string; // most recent attended date, YYYY-MM-DD
   rank: number;
 }
 
@@ -217,6 +218,7 @@ export function computeLeaderboard(
       kuaciInStreak,
       firstSeen: firstSeenByName.get(name) || '',
       species: normalizeFishSpecies(latestSpeciesByName.get(name)?.species),
+      lastEntryDate: sorted[sorted.length - 1],
       rank: 0,
     });
   }
@@ -234,4 +236,15 @@ export function computeLeaderboard(
 
   entries.forEach((e, i) => (e.rank = i + 1));
   return entries;
+}
+
+/**
+ * The visible board: only people who checked in on `today` (the same people
+ * whose fish are in the tank), ranked from 1 among themselves. Returns copies,
+ * so the full list keeps its own ranks for the streak snapshot.
+ */
+export function filterPresentOn(entries: LeaderboardEntry[], today: string): LeaderboardEntry[] {
+  return entries
+    .filter((e) => e.lastEntryDate === today)
+    .map((e, i) => ({ ...e, rank: i + 1 }));
 }

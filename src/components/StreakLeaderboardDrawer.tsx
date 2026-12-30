@@ -98,7 +98,7 @@ export const StreakLeaderboardDrawer: React.FC<DrawerProps> = ({ isOpen, onClose
         <div className="flex-1 overflow-y-auto px-3 py-3">
           {entries.length === 0 ? (
             <div className="text-center text-slate-400 text-sm py-16 px-6">
-              No entries yet.
+              No one has checked in today yet.
             </div>
           ) : visibleEntries.length === 0 ? (
             <div className="text-center text-slate-400 text-sm py-16 px-6">

@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import {
   computeLeaderboard,
+  filterPresentOn,
   LeaderboardEntry,
   AttendanceRow,
   KuaciRow,
@@ -26,6 +27,8 @@ const REFRESH_DEBOUNCE_MS = 3000;
 
 let client: SupabaseClient | null = null;
 let initialised = false;
+// Everyone with attendance history. The snapshot needs all of them; the UI only
+// sees those present today (see getLeaderboard).
 let leaderboard: LeaderboardEntry[] = [];
 let rankByName = new Map<string, { streak: number; rank: number }>();
 const kuaciBuffer = new Map<string, number>();
@@ -37,7 +40,7 @@ let snapshotTimer: ReturnType<typeof setTimeout> | null = null;
 
 function rebuildRankIndex(): void {
   rankByName = new Map();
-  for (const e of leaderboard) {
+  for (const e of getLeaderboard()) {
     rankByName.set(e.name, { streak: e.currentStreak, rank: e.rank });
   }
 }
@@ -200,8 +203,9 @@ export function getStreakFor(name: string): { streak: number; rank: number } | u
   return rankByName.get(name);
 }
 
+/** People who checked in today, ranked by their full streak. */
 export function getLeaderboard(): LeaderboardEntry[] {
-  return leaderboard;
+  return filterPresentOn(leaderboard, toDateString(new Date()));
 }
 
 export function isStreakActive(): boolean {

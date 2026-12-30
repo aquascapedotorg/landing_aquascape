@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   computeLeaderboard,
+  filterPresentOn,
   isSkipDay,
   normalizeName,
   AttendanceRow,
@@ -209,5 +210,50 @@ describe('public/holidays.txt', () => {
     const att = [A('Budi', '2026-12-14'), A('Budi', '2026-12-18')];
     const [row] = computeLeaderboard(att, [], '2026-12-18', holidays);
     expect(row.currentStreak).toBe(2);
+  });
+});
+
+describe('filterPresentOn', () => {
+  // 2026-02-16 Mon, 17 Tue, 18 Wed. Budi has the longest streak but is not in yet on Wed.
+  const before = [
+    A('Budi', '2026-02-16', '2026-02-16T01:00:00Z'),
+    A('Budi', '2026-02-17', '2026-02-17T01:00:00Z'),
+    A('Sari', '2026-02-17', '2026-02-17T02:00:00Z'),
+    A('Sari', '2026-02-18', '2026-02-18T02:00:00Z'),
+    A('Tono', '2026-02-18', '2026-02-18T03:00:00Z'),
+  ];
+  const today = '2026-02-18';
+
+  it('hides people who have not checked in today and ranks the rest from 1', () => {
+    const board = filterPresentOn(computeLeaderboard(before, [], today, NO_HOLIDAYS), today);
+    expect(board.map((e) => [e.name, e.currentStreak, e.rank])).toEqual([
+      ['Sari', 2, 1],
+      ['Tono', 1, 2],
+    ]);
+  });
+
+  it('puts a person back at the rank of their full streak once they check in', () => {
+    const after = [...before, A('Budi', today, '2026-02-18T04:00:00Z')];
+    const board = filterPresentOn(computeLeaderboard(after, [], today, NO_HOLIDAYS), today);
+    expect(board.map((e) => [e.name, e.currentStreak, e.rank])).toEqual([
+      ['Budi', 3, 1],
+      ['Sari', 2, 2],
+      ['Tono', 1, 3],
+    ]);
+  });
+
+  it('does not change the full list, which the streak snapshot still needs', () => {
+    const full = computeLeaderboard(before, [], today, NO_HOLIDAYS);
+    filterPresentOn(full, today);
+    expect(full.map((e) => [e.name, e.rank])).toEqual([
+      ['Budi', 1],
+      ['Sari', 2],
+      ['Tono', 3],
+    ]);
+  });
+
+  it('is empty when the date has moved on and nobody has checked in', () => {
+    const full = computeLeaderboard(before, [], today, NO_HOLIDAYS);
+    expect(filterPresentOn(full, '2026-02-19')).toEqual([]);
   });
 });
