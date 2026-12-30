@@ -25,11 +25,15 @@ const SNAPSHOT_DEBOUNCE_MS = 10000;
 // so a burst triggers ONE recompute instead of one SELECT-pair per event per tab.
 const REFRESH_DEBOUNCE_MS = 3000;
 
+export type LeaderboardStatus = 'loading' | 'ready' | 'error';
+
 let client: SupabaseClient | null = null;
 let initialised = false;
 // Everyone with attendance history. The snapshot needs all of them; the UI only
 // sees those present today (see getLeaderboard).
 let leaderboard: LeaderboardEntry[] = [];
+// State of the FIRST load only; later refresh errors keep showing the old board.
+let loadStatus: LeaderboardStatus = 'loading';
 let rankByName = new Map<string, { streak: number; rank: number }>();
 const kuaciBuffer = new Map<string, number>();
 let flushTimer: ReturnType<typeof setInterval> | null = null;
@@ -90,10 +94,15 @@ async function refresh(): Promise<void> {
 
     leaderboard = computeLeaderboard(attendance, kuaci, today, holidays);
     rebuildRankIndex();
+    loadStatus = 'ready';
     aquascapeEvents.notifyStreakUpdated();
     scheduleSnapshot();
   } catch {
     // keep previous leaderboard on transient errors
+    if (loadStatus === 'loading') {
+      loadStatus = 'error';
+      aquascapeEvents.notifyStreakUpdated();
+    }
   }
 }
 
@@ -208,6 +217,11 @@ export function getLeaderboard(): LeaderboardEntry[] {
   return filterPresentOn(leaderboard, toDateString(new Date()));
 }
 
+/** Lets the panel tell "still loading" and "failed" apart from "nobody is in yet". */
+export function getLeaderboardStatus(): LeaderboardStatus {
+  return isStreakActive() ? loadStatus : 'ready';
+}
+
 export function isStreakActive(): boolean {
   return initialised && isSupabaseModeActive();
 }
@@ -223,6 +237,7 @@ export function __resetStreakServiceForTest(): void {
   channel = null;
   initialised = false;
   leaderboard = [];
+  loadStatus = 'loading';
   rankByName = new Map();
   kuaciBuffer.clear();
 }

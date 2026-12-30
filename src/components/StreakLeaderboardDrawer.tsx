@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, Trophy, Crown, Search } from 'lucide-react';
-import { getLeaderboard } from '../services/streakService';
+import { getLeaderboard, getLeaderboardStatus } from '../services/streakService';
 import { LeaderboardEntry } from '../services/streakCalculations';
 import { aquascapeEvents } from './aquascapeEvents';
 import { FishSpeciesIcon } from './FishSpeciesIcon';
@@ -29,6 +29,15 @@ export const StreakLeaderboardDrawer: React.FC<DrawerProps> = ({ isOpen, onClose
   }, [isOpen]);
 
   if (!isOpen) return null;
+
+  // Read on render: every status change also notifies onStreakUpdated above.
+  const status = getLeaderboardStatus();
+  const emptyText =
+    status === 'loading'
+      ? 'Loading leaderboard...'
+      : status === 'error'
+        ? "Couldn't load the leaderboard. Reload the page to try again."
+        : 'No one has checked in today yet.';
 
   const crownColor = (rank: number) =>
     rank === 1 ? 'text-amber-400' : rank === 2 ? 'text-slate-300' : 'text-orange-400';
@@ -97,8 +106,8 @@ export const StreakLeaderboardDrawer: React.FC<DrawerProps> = ({ isOpen, onClose
 
         <div className="flex-1 overflow-y-auto px-3 py-3">
           {entries.length === 0 ? (
-            <div className="text-center text-slate-400 text-sm py-16 px-6">
-              No one has checked in today yet.
+            <div role="status" className="text-center text-slate-400 text-sm py-16 px-6">
+              {emptyText}
             </div>
           ) : visibleEntries.length === 0 ? (
             <div className="text-center text-slate-400 text-sm py-16 px-6">
